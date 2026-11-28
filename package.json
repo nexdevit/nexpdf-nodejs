@@ -1,0 +1,41 @@
+{
+  "name": "@nexpdf/node",
+  "version": "0.1.0",
+  "description": "NexPDF for Node.js, Deno and Bun: the full PDF SDK in-process through WebAssembly (no native addon, no server)",
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs"
+    },
+    "./client": "./client.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "index.d.ts",
+    "client.mjs",
+    "wasm/"
+  ],
+  "scripts": {
+    "build": "wasm-pack build ../../crates/nexpdf-wasm --release --target nodejs --out-dir ../../sdks/nodejs/wasm --out-name nexpdf --no-pack && node -e \"require('fs').writeFileSync('wasm/package.json','{\\\"type\\\":\\\"commonjs\\\"}\\n')\"",
+    "test": "node test/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "pdf",
+    "wasm",
+    "ocr",
+    "pdf-signature",
+    "pades",
+    "docx",
+    "xlsx",
+    "pptx",
+    "forms",
+    "redaction"
+  ],
+  "license": "SEE LICENSE IN LICENSE"
+}
