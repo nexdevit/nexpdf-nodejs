@@ -1,7 +1,7 @@
 /**
- * @nexpdf/node — the NexPDF SDK in-process for Node.js (also Deno and Bun) through WebAssembly.
+ * @nexdevit/nexpdf-node — the NexPDF SDK in-process for Node.js (also Deno and Bun) through WebAssembly.
  *
- *   import { activateLicense, PdfDocument } from '@nexpdf/node';
+ *   import { activateLicense, PdfDocument } from '@nexdevit/nexpdf-node';
  *   activateLicense(await readFile('license.xml', 'utf8'), 'my-service');
  *   const doc = await PdfDocument.open('in.pdf');
  *   await doc.ocr({ languages: 'por+eng' });

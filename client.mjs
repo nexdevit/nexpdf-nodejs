@@ -1,5 +1,5 @@
 /**
- * @nexpdf/node — NexPDF Node.js Server & Conversion SDK
+ * @nexdevit/nexpdf-node — NexPDF Node.js Server & Conversion SDK
  * Supports native REST/batch worker or WASM/FFI integration.
  */
 export class NexPdfClient {
