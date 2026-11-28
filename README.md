@@ -4,7 +4,7 @@
 > The NexPDF engine it calls is proprietary and distributed separately as binaries; viewing works
 > without a key, and every other feature needs a NexPDF license key. The engine for each release is
 > attached to this repository's [Releases](../../releases). Synced from the NexPDF source tree at
-> commit `6b89202`.
+> commit `9ac53e8`.
 
 
 The NexPDF SDK in-process for Node.js 18+ (also Deno and Bun) through WebAssembly. There is no native addon and no server. The same build runs on Linux, macOS, Windows and serverless.

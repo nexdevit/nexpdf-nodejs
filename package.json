@@ -1,6 +1,6 @@
 {
   "name": "@nexdevit/nexpdf-node",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "NexPDF for Node.js, Deno and Bun: the full PDF SDK in-process through WebAssembly (no native addon, no server)",
   "type": "module",
   "main": "./index.mjs",
