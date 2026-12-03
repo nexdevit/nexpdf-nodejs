@@ -4,7 +4,7 @@
 > The NexPDF engine it calls is proprietary and distributed separately as binaries; viewing works
 > without a key, and every other feature needs a NexPDF license key. The engine for each release is
 > attached to this repository's [Releases](../../releases). Synced from the NexPDF source tree at
-> commit `9ac53e8`.
+> commit `b61e37f`.
 
 
 The NexPDF SDK in-process for Node.js 18+ (also Deno and Bun) through WebAssembly. There is no native addon and no server. The same build runs on Linux, macOS, Windows and serverless.
@@ -13,17 +13,64 @@ The NexPDF SDK in-process for Node.js 18+ (also Deno and Bun) through WebAssembl
 import { readFile } from 'node:fs/promises';
 import { activateLicense, PdfDocument, verifySignatures } from '@nexdevit/nexpdf-node';
 
-activateLicense(await readFile('license.xml', 'utf8'), 'my-service');   // platform "web", app id
+activateLicense(await readFile('license.xml', 'utf8'), 'my-service');   // platform "server", app id
 const doc = await PdfDocument.open('scan.pdf');      // or .docx / .xlsx / .pptx, converted
 const ocr = doc.ocr({ languages: 'por+eng' });       // built-in OCR engine
 await writeFile('report.xlsx', doc.toXlsx());
 await doc.save('searchable.pdf');
 ```
 
-`doc.raw` exposes every function of the C SDK (`WasmDocument`, generated from `nexpdf.h`) with the same JSON options.
+`PdfDocument.open(pathOrBytes, { password })` also converts Word / Excel / PowerPoint files, EPUB / FictionBook / XPS books and CBZ comics (`fromEbook`, `fromOffice` and `fromImage` force one converter). A missing or wrong password throws an error with `passwordRequired` / `wrongPassword`. `save(path, { linearized: true })` and `toLinearizedBytes()` write Fast Web View files; `pageLabels()` / `setPageLabels()`, `trimMemory()` and `memoryUsage()` are there too.
 
-The Tesseract OCR engine and the TSA, OCSP and CRL network calls are not available under WebAssembly. Use the built-in OCR engine, or the C SDK / web viewer server for those.
+External signing, for keys in an HSM, smart card, cloud KMS or signing service:
 
-- `npm run build` builds `wasm/` with wasm-pack.
-- `npm test` runs `test/smoke.mjs`. Set `NEXPDF_LICENSE` to run the licensed paths.
+```js
+import { completeExternalSignature, externalSignatureData } from '@nexdevit/nexpdf-node';
+const prepared = doc.prepareExternalSignature(certPem, { name: 'Ana Silva', reason: 'Approval' });
+const signature = await hsm.sign(externalSignatureData(prepared, certPem));   // SHA-256 with RSA or ECDSA
+await writeFile('signed.pdf', completeExternalSignature(prepared, certPem, signature, { algorithm: 'ecdsa' }));
+```
+
+CommonJS hosts (the Electron main process) use `require('@nexdevit/nexpdf-node')`, which loads the same engine (`document.cjs`).
+
+## Signing levels B-T, B-LT, B-LTA
+
+WebAssembly has no network, so the engine signs at B-B and the SDK does the network part with `fetch`: the signature time-stamp (B-T), the OCSP responses / CRLs of the chain in `/DSS` (B-LT) and the document time-stamp (B-LTA).
+
+```js
+const signed = await doc.signOnline(p12, 'password', { level: 'B-LTA', tsaUrl: 'http://timestamp.digicert.com', reason: 'Approval' });
+// External signing at any level:
+const signedExt = await completeExternalSignatureOnline(prepared, certPem, signature, { algorithm: 'ecdsa', level: 'B-LT', tsaUrl });
+// Step by step on a signed file:
+let pdf = await timestampSignature(signedBb, { tsaUrl });      // B-T
+pdf = await addLtvOnline(pdf);                                   // B-LT
+pdf = await timestampDocument(pdf, { tsaUrl });                  // B-LTA (with { ltv: true }: archive renewal)
+```
+
+Every call takes `fetch` (a proxy, authentication, timeouts) and `headers` for the time-stamp authority. To get the time-stamps yourself (an authority behind your own client, a signing service, a test TSA), pass `tsa` instead of `tsaUrl`: a function that receives the RFC 3161 request bytes and returns the TSA's response bytes (or a Promise of them), as `nexpdf_set_tsa_callback` does in the native SDKs. If it throws, the call fails with "TSA callback failed".
+
+```js
+const tsa = async (request) => new Uint8Array(await (await fetch(myTsa, { method: 'POST', headers: { 'Content-Type': 'application/timestamp-query' }, body: request })).arrayBuffer());
+const signedBt = await doc.signOnline(p12, 'password', { level: 'B-T', tsa });
+```
+ The engine steps behind them (`signatureTimestampRequest`, `addSignatureTimestamp`, `ltvRequestsJson`, `addLtvWithResponses`, `prepareDocumentTimestamp`, `documentTimestampRequest`, `completeDocumentTimestamp`) are exported too.
+
+## Every C function
+
+`doc.raw` exposes every document function of the C SDK (`WasmDocument`, generated from `nexpdf.h`) with the same JSON options, and every other function of the WebAssembly module is exported as is: `templateDocxFill`, `xlsxEdit` / `xlsxCellsJson` and `docxEdit` / `docxParagraphsJson` (edit Excel and Word files without Office), `readBarcodesImageJson`, `ocrLoadModel` / `ocrModelsJson` / `ocrUnloadModels`, `addDocumentTimestampBytes`, `WasmDocument.templateHtmlToPdf`, … `C_FUNCTIONS` maps each function of the header to where it is. `api.cjs` is generated by `scripts/gen_wasm_bindings.py` and `signing.cjs` is copied from the web SDK's `src/signing.js` by the same script.
+
+The Tesseract OCR engine is not available under WebAssembly; use the built-in OCR engine (or load ONNX models with `ocrLoadModel`).
+
+- `npm run build` builds `wasm/` with wasm-pack. `npm run build:test` builds the test-only module (feature `test-license`: `activateTestLicense` and `panicForTests`) into a separate `wasm-test/`, never into `wasm/`, and `npm run test:with-test-module` runs the tests against it (a resolve hook, `test/use-test-module.mjs`, swaps the folder). `npm pack` / `npm publish` refuse a `wasm/` that holds a test build (`prepack`: `check-publishable.cjs`).
+- `npm test` runs `test/smoke.mjs` (set `NEXPDF_LICENSE` for the licensed paths), the API coverage check (every function of the header is reachable) and the signing tests against a local mock time-stamp authority / OCSP responder / CRL (`cargo run -p nexpdf-crypto --features testing --example mock_pki_server`, or a prebuilt one in `NEXPDF_MOCK_PKI`); those need `NEXPDF_LICENSE` or a `build:test` module.
 - `@nexdevit/nexpdf-node/client` keeps the HTTP client for a remote NexPDF web viewer server.
+
+## Timeouts and failures (sync client)
+
+`NexPdfSync` bounds every request: `requestTimeout` (default 120 000 ms; 0 = no limit) for pushes, presence
+updates and document downloads, and `idleTimeout` (45 000 ms) after which a silent SSE stream is dropped and
+re-opened with backoff (the server pings every 15 s). A WebSocket push with no answer drops the socket and
+reconnects; the pending changes stay pending. Flushes waiting behind a slow push share one slot. A remote
+batch the engine refuses (a rejected change set, a missing licence module) emits `error` and the client
+reconnects from the last applied `seq`. After `close()`, `connect()` opens one fresh connection; callbacks
+of the old one are ignored.

@@ -1,26 +1,49 @@
 {
   "name": "@nexdevit/nexpdf-node",
-  "version": "1.0.1",
+  "version": "1.1.1",
   "description": "NexPDF for Node.js, Deno and Bun: the full PDF SDK in-process through WebAssembly (no native addon, no server)",
+  "homepage": "https://nexpdf.dev",
   "type": "module",
   "main": "./index.mjs",
   "types": "./index.d.ts",
   "exports": {
     ".": {
       "types": "./index.d.ts",
-      "import": "./index.mjs"
+      "import": "./index.mjs",
+      "require": "./document.cjs"
     },
-    "./client": "./client.mjs"
+    "./document": {
+      "types": "./index.d.ts",
+      "require": "./document.cjs",
+      "default": "./document.cjs"
+    },
+    "./client": "./client.mjs",
+    "./sync": {
+      "types": "./sync.d.ts",
+      "import": "./sync.mjs"
+    }
   },
   "files": [
     "index.mjs",
     "index.d.ts",
+    "document.cjs",
+    "api.cjs",
+    "api.d.ts",
+    "signing.cjs",
+    "signing.d.ts",
     "client.mjs",
+    "sync.mjs",
+    "sync.d.ts",
     "wasm/"
   ],
   "scripts": {
     "build": "wasm-pack build ../../crates/nexpdf-wasm --release --target nodejs --out-dir ../../sdks/nodejs/wasm --out-name nexpdf --no-pack && node -e \"require('fs').writeFileSync('wasm/package.json','{\\\"type\\\":\\\"commonjs\\\"}\\n')\"",
-    "test": "node test/smoke.mjs"
+    "build:sync": "node --no-warnings build-sync.mjs",
+    "test": "node test/smoke.mjs && node --test test/api.test.mjs test/signing.test.mjs test/signing-tsa.test.mjs",
+    "test:sync": "node --no-warnings --test test/sync.test.mjs",
+    "build:test": "wasm-pack build ../../crates/nexpdf-wasm --release --target nodejs --out-dir ../../sdks/nodejs/wasm-test --out-name nexpdf --no-pack -- --features test-license && node -e \"require('fs').writeFileSync('wasm-test/package.json','{\\\"type\\\":\\\"commonjs\\\"}\\n')\"",
+    "test:with-test-module": "node --import ./test/use-test-module.mjs test/smoke.mjs && node --import ./test/use-test-module.mjs --test --test-isolation=none test/api.test.mjs test/signing.test.mjs test/signing-tsa.test.mjs",
+    "prepack": "node check-publishable.cjs"
   },
   "engines": {
     "node": ">=18"
